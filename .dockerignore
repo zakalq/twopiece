@@ -1,0 +1,6 @@
+target
+**/target
+.git
+graphify-out
+.playwright-mcp
+client/web/pkg

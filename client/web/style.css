@@ -1,0 +1,59 @@
+:root { color-scheme: dark; font-family: "Trebuchet MS", system-ui, sans-serif; background: #101923; color: #f5ebd2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; width: 100vw; height: 100dvh; display: grid; place-items: center; overflow: hidden; background: #101923; }
+    main { position: relative; width: 100vw; height: 100dvh; }
+    header { position: absolute; z-index: 4; inset: 10px 14px auto; display: flex; align-items: start; justify-content: space-between; gap: 20px; pointer-events: none; text-shadow: 2px 2px #101923, -1px -1px #101923; }
+    .brand { color: #e8bc69; font: 800 13px/1 monospace; letter-spacing: .22em; text-transform: uppercase; }
+    h1 { margin: 8px 0 0; font-size: clamp(23px, 4vw, 36px); letter-spacing: -.04em; }
+    #connection { color: #a8bbc3; font-size: 13px; }
+    .header-actions { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+    #settings-open { width: auto; min-height: 34px; margin: 0; padding: 6px 10px; font-size: 11px; }
+    .game-shell { position: absolute; inset: 0; overflow: hidden; border: 4px solid #725744; border-radius: 8px; background: #101923; box-shadow: 0 18px 60px #0008, inset 0 0 0 2px #d0a76a; }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+    #game-panel { display: none; position: absolute; inset: 0; pointer-events: none; }
+    .hud { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 88px 14px 14px; }
+    .hud-card { min-width: 142px; padding: 9px 12px; border: 2px solid #d3ad73; border-radius: 5px; background: #17242aeb; box-shadow: 2px 3px #20262a; }
+    .label { color: #b6c2b8; font: 700 10px monospace; letter-spacing: .12em; text-transform: uppercase; }
+    .value { margin-top: 4px; color: #fff1cf; font: 700 15px monospace; }
+    .health-track { height: 7px; margin-top: 7px; overflow: hidden; border: 1px solid #47343a; background: #482f38; }
+    #health-fill { width: 100%; height: 100%; background: #e36d64; transition: width .15s linear; }
+    .bottom-hud { position: absolute; left: 14px; bottom: 56px; display: flex; gap: 8px; }
+    .bottom-hud .hud-card { min-width: 120px; }
+    .value-row { display: flex; align-items: center; gap: 7px; }
+    .hud-icon { display: none; width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+    #error { display: none; position: absolute; z-index: 3; top: 16px; left: 50%; transform: translateX(-50%); width: min(90%, 620px); padding: 12px 16px; border: 2px solid #e37669; border-radius: 5px; color: #fff0dd; background: #542f34f2; box-shadow: 0 5px 18px #0008; font-size: 14px; }
+    #join-panel { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; background: #10192399; }
+    .join-card { width: min(100%, 370px); padding: 23px; border: 3px solid #c59a5c; border-radius: 7px; background: #18272ff5; box-shadow: 5px 6px #111a; }
+    .join-card h2 { margin: 0 0 4px; color: #edca80; font: 800 20px monospace; }
+    .join-card p { margin: 0 0 17px; color: #bac8c5; font-size: 13px; line-height: 1.45; }
+    label { display: block; margin: 12px 0 5px; color: #d8d1bd; font: 700 11px monospace; letter-spacing: .08em; text-transform: uppercase; }
+    input, select { width: 100%; min-height: 40px; border: 2px solid #657c7c; border-radius: 4px; padding: 8px 10px; color: #fff3dc; background: #111d25; font: inherit; }
+    button { width: 100%; margin-top: 16px; min-height: 43px; border: 2px solid #f2d28b; border-radius: 4px; color: #302a25; background: #e6b964; font: 800 13px monospace; letter-spacing: .08em; cursor: pointer; }
+    button:hover { background: #f0ce83; }
+    .help { margin-top: 13px; color: #a9b8b5; text-align: center; font: 11px monospace; }
+    #settings-panel { display: none; position: absolute; z-index: 6; inset: 0; place-items: center; overflow: auto; padding: 18px; background: #080f16c9; }
+    .settings-card { width: min(100%, 430px); padding: 22px; border: 3px solid #c59a5c; border-radius: 7px; background: #18272ff7; box-shadow: 5px 6px #111a; }
+    .settings-card h2 { margin: 0 0 8px; color: #edca80; font: 800 20px monospace; }
+    .settings-card label { margin-top: 15px; }
+    .settings-card input[type="range"] { min-height: 28px; padding: 0; accent-color: #e6b964; }
+    .range-label { display: flex; justify-content: space-between; align-items: center; }
+    .range-value { color: #fff1cf; font: 700 11px monospace; }
+    .toggle-label { display: flex; align-items: center; gap: 9px; margin: 16px 0 4px !important; text-transform: none; letter-spacing: 0; }
+    .toggle-label input { width: 18px; min-height: 18px; margin: 0; accent-color: #e6b964; }
+    .settings-actions { display: flex; gap: 10px; }
+    .settings-actions button { flex: 1; }
+    #leave-game { display: none; border-color: #df8474; color: #fff1df; background: #713c3d; }
+    #settings-help { color: #a9b8b5; font: 11px/1.5 monospace; }
+    footer { position: absolute; z-index: 4; inset: auto 14px 8px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: #d5dddd; font-size: 12px; text-shadow: 1px 1px #101923, -1px -1px #101923; pointer-events: auto; }
+    .asset-credit { flex-basis: 100%; color: #819598; font: 10px/1.4 monospace; }
+    .asset-credit a { color: #bac8ba; text-decoration-color: #697f79; }
+    @media (max-height: 700px) {
+      header { inset: 6px 8px auto; }
+      h1 { margin-top: 5px; }
+      .hud { padding: 76px 7px 7px; }
+      .bottom-hud { left: 7px; bottom: 56px; }
+      .bottom-hud .hud-card { min-width: 110px; padding: 6px 8px; }
+      footer { inset: auto 8px 5px; }
+      #join-panel { overflow: auto; }
+    }
+    @media (max-width: 650px) { header { inset: 6px 8px auto; align-items: start; flex-direction: column; gap: 2px; } #connection { font-size: 11px; } .hud { padding: 76px 8px 8px; } .hud-card { min-width: 0; padding: 7px 8px; } .hud-card.secondary { display: none; } .bottom-hud { left: 8px; bottom: 56px; } .bottom-hud .hud-card { min-width: 92px; } footer { inset: auto 8px 5px; font-size: 10px; } }

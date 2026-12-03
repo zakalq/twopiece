@@ -1,1 +1,4 @@
 target/
+
+.playwright-mcp/
+graphify-out/

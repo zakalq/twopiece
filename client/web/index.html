@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101923">
+  <link rel="icon" href="data:,">
+  <title>Zakalq — Biển Thử Thách</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div><div class="brand">Zakalq · Bản thử nghiệm</div><h1>Biển Thử Thách</h1></div>
+      <div class="header-actions"><div id="connection">Chưa kết nối</div><button id="settings-open" type="button" aria-label="Mở cài đặt">⚙ Cài đặt</button></div>
+    </header>
+    <section class="game-shell" aria-label="Khu vực trò chơi">
+      <canvas id="game" width="960" height="600" aria-label="Bản đồ pixel nhìn từ trên xuống"></canvas>
+      <div id="error" role="alert" aria-live="assertive"></div>
+      <div id="join-panel">
+        <form class="join-card" onsubmit="return false">
+          <h2>Sảnh thủy thủ</h2>
+          <p>Chọn nhân vật trước khi ra khơi. Di chuyển trong trận bằng WASD hoặc phím mũi tên.</p>
+          <label for="name">Tên thủy thủ</label>
+          <input id="name" maxlength="24" autocomplete="nickname" placeholder="Tên của bạn" value="Thủy thủ">
+          <label for="gender">Nhân vật</label>
+          <select id="gender"><option value="Male">Nam</option><option value="Female">Nữ</option></select>
+          <button id="join" type="button">CHƠI</button>
+          <div class="help">Cài địa chỉ server và âm thanh bằng nút ⚙ hoặc phím Esc</div>
+        </form>
+      </div>
+      <div id="game-panel">
+        <div class="hud">
+          <div class="hud-card"><div class="label">Bản đồ</div><div class="value" id="stage">STAGE 01</div></div>
+          <div class="hud-card"><div class="label">Còn lại</div><div class="value" id="time">60s</div></div>
+          <div class="hud-card secondary"><div class="label">Năng lực</div><div class="value value-row"><img class="hud-icon" id="power-icon" alt=""><span id="power">Chưa có năng lực</span></div></div>
+        </div>
+        <div class="bottom-hud">
+          <div class="hud-card"><div class="label">Máu</div><div class="value" id="health">100%</div><div class="health-track"><div id="health-fill"></div></div></div>
+          <div class="hud-card"><div class="label">Trái cây</div><div class="value value-row"><img class="hud-icon" id="fruit-icon" alt=""><span>× <span id="fruit-count">0</span></span></div></div>
+        </div>
+      </div>
+      <div id="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <form class="settings-card" onsubmit="return false">
+          <h2 id="settings-title">Cài đặt</h2>
+          <label for="server">Địa chỉ server</label>
+          <input id="server" value="ws://127.0.0.1:8080/ws" spellcheck="false" autocomplete="url">
+          <label class="range-label" for="music-volume"><span>Âm lượng nhạc</span><output class="range-value" id="music-value">65%</output></label>
+          <input id="music-volume" type="range" min="0" max="1" step="0.05" value="0.65">
+          <label class="range-label" for="effects-volume"><span>Âm lượng hiệu ứng</span><output class="range-value" id="effects-value">80%</output></label>
+          <input id="effects-volume" type="range" min="0" max="1" step="0.05" value="0.8">
+          <label class="toggle-label"><input id="mute" type="checkbox"> Tắt tiếng</label>
+          <p id="settings-help">Esc để đóng. Cài đặt được lưu trên trình duyệt này.</p>
+          <div class="settings-actions"><button id="settings-close" type="button">XONG</button><button id="leave-game" type="button">THOÁT TRẬN</button></div>
+        </form>
+      </div>
+    </section>
+    <footer>
+      <span>Đánh tự động · Nhặt trái từ rương trên thuyền</span><span>Prototype · Pixel art</span>
+      <div class="asset-credit">Ghi công CC BY 3.0: <a href="https://opengameart.org/content/twelve-16x18-rpg-character-sprites-including-npcs-and-elementals" target="_blank" rel="noreferrer">“Twelve 16x18 RPG Character Sprites…” — Antifarea</a>; <a href="https://opengameart.org/content/10-more-fantasy-rpg-enemies-plus-a-boss" target="_blank" rel="noreferrer">“10 More Fantasy RPG Enemies Plus a Boss” — Antifarea</a>; giấy phép <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">Creative Commons Attribution 3.0</a>.</div>
+    </footer>
+  </main>
+  <script type="module" src="./bootstrap.js"></script>
+</body>
+</html>
