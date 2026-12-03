@@ -62,12 +62,15 @@ pub fn start() -> Result<(), JsValue> {
         mute.set_checked(settings.muted);
     }
     update_volume_labels(&document, settings);
-    if let Some(server) = storage
+    // Default to the host that served the page; the old hardcoded default may still be saved.
+    let location = window.location();
+    let scheme = if location.protocol()? == "https:" { "wss" } else { "ws" };
+    let server = storage
         .as_ref()
         .and_then(|storage| storage.get_item("zakalq.server-url").ok().flatten())
-    {
-        set_input_value(&document, "server", &server);
-    }
+        .filter(|saved| saved != "ws://127.0.0.1:8080/ws")
+        .unwrap_or(format!("{scheme}://{}/ws", location.host()?));
+    set_input_value(&document, "server", &server);
 
     APP.with(|app| {
         *app.borrow_mut() = Some(App {
