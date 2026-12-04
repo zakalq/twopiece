@@ -19,6 +19,7 @@
       <div id="error" role="alert" aria-live="assertive"></div>
       <div id="join-panel">
         <form class="join-card" onsubmit="return false">
+          <div class="join-kicker">ZAKALQ · BIỂN THỬ THÁCH</div>
           <h2>Sảnh thủy thủ</h2>
           <p>Chọn nhân vật trước khi ra khơi. Di chuyển trong trận bằng WASD hoặc phím mũi tên.</p>
           <label for="name">Tên thủy thủ</label>
@@ -31,13 +32,31 @@
       </div>
       <div id="game-panel">
         <div class="hud">
-          <div class="hud-card"><div class="label">Bản đồ</div><div class="value" id="stage">STAGE 01</div></div>
-          <div class="hud-card"><div class="label">Còn lại</div><div class="value" id="time">60s</div></div>
-          <div class="hud-card secondary"><div class="label">Năng lực</div><div class="value value-row"><img class="hud-icon" id="power-icon" alt=""><span id="power">Chưa có năng lực</span></div></div>
+          <div class="player-hud hud-card">
+            <div class="player-line"><strong id="player-name">Đang chờ</strong><span id="player-level">CẤP 01</span></div>
+            <div class="label">Sinh lực <span id="health">100%</span></div><div class="health-track"><div id="health-fill"></div></div>
+            <div class="xp-line"><span>KINH NGHIỆM</span><span id="xp-label">XP 0/5</span></div><div class="xp-track"><div id="xp-fill"></div></div>
+          </div>
+          <div class="hud-center hud-card"><div class="label" id="stage">MAP 01</div><div class="timer" id="time">60s</div></div>
+          <div class="hud-right hud-card secondary">
+            <div class="label">Trái năng lực</div><div class="value value-row"><img class="hud-icon" id="power-icon" alt=""><span id="power">Chưa có năng lực</span></div>
+            <div class="fruit-meta" id="fruit-meta">Chưa có trái năng lực</div>
+            <div class="value value-row fruit-count"><img class="hud-icon" id="fruit-icon" alt=""><span>× <span id="fruit-count">0</span></span></div>
+          </div>
         </div>
-        <div class="bottom-hud">
-          <div class="hud-card"><div class="label">Máu</div><div class="value" id="health">100%</div><div class="health-track"><div id="health-fill"></div></div></div>
-          <div class="hud-card"><div class="label">Trái cây</div><div class="value value-row"><img class="hud-icon" id="fruit-icon" alt=""><span>× <span id="fruit-count">0</span></span></div></div>
+        <button id="skill-tree-open" class="tree-toggle" type="button">CÂY KỸ NĂNG</button>
+        <div id="skill-slots" class="skill-slots" aria-label="Kỹ năng đã học"></div>
+        <div id="skill-offers" class="skill-offers" role="dialog" aria-label="Chọn kỹ năng">
+          <div class="offer-heading"><strong>CHỌN KỸ NĂNG</strong><span id="offer-status">Chọn 1 kỹ năng · phím 1 / 2 / 3</span></div>
+          <button id="offer-1" class="offer-card" type="button"><kbd>1</kbd><img id="offer-0-icon" alt=""><span><strong id="offer-0-title"></strong><small id="offer-0-description"></small></span></button>
+          <button id="offer-2" class="offer-card" type="button"><kbd>2</kbd><img id="offer-1-icon" alt=""><span><strong id="offer-1-title"></strong><small id="offer-1-description"></small></span></button>
+          <button id="offer-3" class="offer-card" type="button"><kbd>3</kbd><img id="offer-2-icon" alt=""><span><strong id="offer-2-title"></strong><small id="offer-2-description"></small></span></button>
+        </div>
+        <div id="skill-tree-panel" role="dialog" aria-modal="true" aria-labelledby="skill-tree-title">
+          <section class="skill-tree-card">
+            <div class="tree-title-row"><div><div class="label">HỒ SƠ THỦY THỦ</div><h2 id="skill-tree-title">Cây kỹ năng</h2></div><button id="skill-tree-close" type="button">ĐÓNG</button></div>
+            <div id="skill-tree-content"></div>
+          </section>
         </div>
       </div>
       <div id="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">

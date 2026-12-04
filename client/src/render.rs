@@ -3,9 +3,12 @@ use std::collections::HashMap;
 use shared::{
     physics::{Vec2, MAP_H, MAP_W},
     protocol::{Enemy, Fruit, Player, Shot, State},
+    skills::{Branch, SkillId, ADVANCED_WILL},
 };
 use wasm_bindgen::JsCast;
-use web_sys::{CanvasRenderingContext2d, Document, HtmlCanvasElement, HtmlImageElement};
+use web_sys::{
+    CanvasRenderingContext2d, Document, HtmlCanvasElement, HtmlElement, HtmlImageElement,
+};
 
 use crate::{assets::Assets, set_text};
 
@@ -18,6 +21,31 @@ const SHOT_DURATION_MS: f64 = 180.0;
 pub struct ActiveShot {
     pub shot: Shot,
     pub elapsed_ms: f64,
+}
+
+pub fn draw_lobby_background(
+    ctx: &CanvasRenderingContext2d,
+    canvas: &HtmlCanvasElement,
+    assets: &Assets,
+) {
+    let width = canvas.width() as f64;
+    let height = canvas.height() as f64;
+    ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0).ok();
+    ctx.set_fill_style_str("#101923");
+    ctx.fill_rect(0.0, 0.0, width, height);
+    let zoom = (width / VIEW_W).min(height / VIEW_H);
+    let visible_w = width / zoom;
+    let visible_h = height / zoom;
+    let camera_x = (MAP_W as f64 - visible_w).max(0.0) / 2.0;
+    let camera_y = (MAP_H as f64 - visible_h).max(0.0) / 2.0;
+    let offset_x = ((width - visible_w * zoom) / 2.0) - camera_x * zoom;
+    let offset_y = ((height - visible_h * zoom) / 2.0) - camera_y * zoom;
+    ctx.set_transform(zoom, 0.0, 0.0, zoom, offset_x, offset_y)
+        .ok();
+    draw_map(ctx, assets.map(1));
+    draw_map_props(ctx, assets, 1);
+    draw_scaled(ctx, assets.ship(), 620.0, 440.0, 360.0, 160.0);
+    ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0).ok();
 }
 
 pub fn draw(
@@ -56,6 +84,7 @@ pub fn draw(
 
     let tileset = assets.map(state.stage);
     draw_map(ctx, tileset);
+    draw_map_props(ctx, assets, state.stage);
 
     // The ship is a fixed stage prop in the protocol's chest area.
     draw_scaled(ctx, assets.ship(), 620.0, 440.0, 360.0, 160.0);
@@ -92,13 +121,19 @@ pub fn draw(
     }
 
     for active in active_shots {
-        draw_shot(ctx, active);
+        draw_shot(ctx, active, assets);
     }
 
     ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0).ok();
 }
 
-pub fn draw_hud(document: &Document, state: &State, local_id: Option<u32>, assets: &Assets) {
+pub fn draw_hud(
+    document: &Document,
+    state: &State,
+    local_id: Option<u32>,
+    assets: &Assets,
+    choice_pending: bool,
+) {
     set_text(document, "stage", &format!("STAGE {:02}", state.stage));
     set_text(
         document,
@@ -121,6 +156,28 @@ pub fn draw_hud(document: &Document, state: &State, local_id: Option<u32>, asset
             &player.power.map(fruit_name).unwrap_or("Chưa có năng lực"),
         );
         set_text(document, "fruit-count", &player.plain_fruit.to_string());
+        set_text(document, "player-name", &player.name);
+        set_text(
+            document,
+            "player-level",
+            &format!("CẤP {:02}", player.level),
+        );
+        set_text(
+            document,
+            "xp-label",
+            &format!("XP {}/{}", player.xp, player.xp_next),
+        );
+        if let Some(fill) = document
+            .get_element_by_id("xp-fill")
+            .and_then(|element| element.dyn_into::<HtmlElement>().ok())
+        {
+            let progress = if player.xp_next == 0 {
+                0.0
+            } else {
+                (player.xp as f64 / player.xp_next as f64 * 100.0).clamp(0.0, 100.0)
+            };
+            let _ = fill.style().set_property("width", &format!("{progress}%"));
+        }
         set_image_source(
             document,
             "power-icon",
@@ -135,12 +192,262 @@ pub fn draw_hud(document: &Document, state: &State, local_id: Option<u32>, asset
                 .style()
                 .set_property("width", &format!("{}%", player.hp.clamp(0.0, 100.0)));
         }
+        update_skill_offers(document, player, assets, choice_pending);
+        update_skill_slots(document, player, assets);
+        update_skill_tree(document, player, assets);
     } else {
         set_text(document, "health", "—");
         set_text(document, "power", "Đang chờ người chơi…");
         set_text(document, "fruit-count", "0");
+        set_text(document, "player-name", "Đang chờ");
+        set_text(document, "player-level", "CẤP 01");
+        set_text(document, "xp-label", "XP 0/5");
+        set_inner_html(document, "skill-slots", "");
+        set_inner_html(
+            document,
+            "skill-tree-content",
+            "Chưa có dữ liệu người chơi.",
+        );
+        set_element_display(document, "skill-offers", "none");
         set_image_source(document, "power-icon", None);
         set_image_source(document, "fruit-icon", Some(assets.plain_fruit()));
+    }
+}
+
+fn update_skill_offers(
+    document: &Document,
+    player: &Player,
+    assets: &Assets,
+    choice_pending: bool,
+) {
+    if player.offer.is_empty() {
+        set_element_display(document, "skill-offers", "none");
+        return;
+    }
+    set_element_display(document, "skill-offers", "grid");
+    set_text(
+        document,
+        "offer-status",
+        if choice_pending {
+            "Đang gửi lựa chọn…"
+        } else {
+            "Chọn 1 kỹ năng · phím 1 / 2 / 3"
+        },
+    );
+    for (index, id) in ["offer-1", "offer-2", "offer-3"].into_iter().enumerate() {
+        let Some(skill) = player.offer.get(index).copied() else {
+            set_element_display(document, id, "none");
+            continue;
+        };
+        set_element_display(document, id, "flex");
+        if let Some(button) = document
+            .get_element_by_id(id)
+            .and_then(|element| element.dyn_into::<HtmlElement>().ok())
+        {
+            let _ = button.set_attribute(
+                "aria-disabled",
+                if choice_pending { "true" } else { "false" },
+            );
+            if choice_pending {
+                let _ = button.set_attribute("disabled", "");
+            } else {
+                let _ = button.remove_attribute("disabled");
+            }
+        }
+        set_text(
+            document,
+            &format!("offer-{index}-title"),
+            skill_name(skill, player.power),
+        );
+        set_text(
+            document,
+            &format!("offer-{index}-description"),
+            skill_description(skill, player.power),
+        );
+        set_image_source(
+            document,
+            &format!("offer-{index}-icon"),
+            assets.skill_icon(skill, player.power),
+        );
+    }
+}
+
+fn update_skill_slots(document: &Document, player: &Player, assets: &Assets) {
+    let mut html = String::new();
+    for (skill, level) in &player.skills {
+        if skill.branch() == Branch::Fruit && player.power.is_none() {
+            continue;
+        }
+        let icon = assets
+            .skill_icon(*skill, player.power)
+            .map(|image| format!("<img src=\"{}\" alt=\"\">", image.src()))
+            .unwrap_or_default();
+        html.push_str(&format!(
+            "<div class=\"skill-slot\" title=\"{} — cấp {}\">{}<span>{}</span><b>{}</b></div>",
+            skill_name(*skill, player.power),
+            level,
+            icon,
+            skill_short_name(*skill),
+            level
+        ));
+    }
+    if html.is_empty() {
+        html.push_str("<div class=\"skill-slot-empty\">Chưa học kỹ năng</div>");
+    }
+    set_inner_html(document, "skill-slots", &html);
+}
+
+fn update_skill_tree(document: &Document, player: &Player, assets: &Assets) {
+    let mut html = String::new();
+    html.push_str(&render_branch(
+        "Ý CHÍ",
+        &[SkillId::Observation, SkillId::Armament, SkillId::Conqueror],
+        player,
+        assets,
+    ));
+    html.push_str(&render_branch("KIẾM", &[SkillId::Sword], player, assets));
+    html.push_str(&render_branch("SÚNG", &[SkillId::Gun], player, assets));
+    if let Some(fruit) = player.power {
+        let kind = match fruit.kind() {
+            shared::skills::FruitKind::Transformation => "Biến hình",
+            shared::skills::FruitKind::Element => "Tự nhiên",
+            shared::skills::FruitKind::Superhuman => "Siêu nhân",
+        };
+        let tier = match fruit.tier() {
+            shared::skills::FruitTier::Common => "Thường",
+            shared::skills::FruitTier::Rare => "Hiếm",
+            shared::skills::FruitTier::Mythic => "Huyền thoại",
+        };
+        html.push_str(&format!(
+            "<section class=\"skill-branch fruit-branch\"><h3>TRÁI {} <small>{kind} · {tier}</small></h3>{}</section>",
+            fruit_name(fruit),
+            render_branch_nodes(
+                &[SkillId::FruitStrike, SkillId::FruitBurst, SkillId::FruitBody],
+                player,
+                assets,
+            )
+        ));
+        set_text(document, "fruit-meta", &format!("{} · {}", kind, tier));
+    } else {
+        set_text(document, "fruit-meta", "Chưa có trái năng lực");
+    }
+    set_inner_html(document, "skill-tree-content", &html);
+}
+
+fn render_branch(title: &str, skills: &[SkillId], player: &Player, assets: &Assets) -> String {
+    format!(
+        "<section class=\"skill-branch\"><h3>{title}</h3>{}</section>",
+        render_branch_nodes(skills, player, assets)
+    )
+}
+
+fn render_branch_nodes(skills: &[SkillId], player: &Player, assets: &Assets) -> String {
+    let mut html = String::new();
+    for skill in skills {
+        let level = player.skills.get(skill).copied().unwrap_or(0);
+        let max = skill.max_level();
+        let icon = assets
+            .skill_icon(*skill, player.power)
+            .map(|image| format!("<img src=\"{}\" alt=\"\">", image.src()))
+            .unwrap_or_default();
+        let mut segments = String::new();
+        for index in 1..=max {
+            let filled = if level >= index { " filled" } else { "" };
+            let advanced = if skill.branch() == Branch::Will && index >= ADVANCED_WILL {
+                " advanced"
+            } else {
+                ""
+            };
+            segments.push_str(&format!("<i class=\"skill-pip{filled}{advanced}\"></i>"));
+        }
+        html.push_str(&format!(
+            "<div class=\"skill-node\">{icon}<div class=\"skill-node-copy\"><b>{}</b><small>{}</small><div class=\"skill-pips\">{segments}</div></div><strong>{level}/{max}</strong></div>",
+            skill_name(*skill, player.power),
+            skill_description(*skill, player.power)
+        ));
+    }
+    html
+}
+
+fn skill_name(skill: SkillId, fruit: Option<Fruit>) -> &'static str {
+    match skill {
+        SkillId::Observation => "Mắt Hải Đồ",
+        SkillId::Armament => "Thép Ý Chí",
+        SkillId::Conqueror => "Lệnh Vang Bốn Bể",
+        SkillId::Sword => "Trảm Triều",
+        SkillId::Gun => "Hỏa Tuyến",
+        SkillId::FruitStrike => match fruit {
+            Some(Fruit::Whirlwind) => "Liêm Phong",
+            Some(Fruit::Boulder) => "Chấn Sơn",
+            Some(Fruit::Ember) => "Hỏa Thương",
+            Some(Fruit::DeepThunder) => "Lôi Kích",
+            None => "Đòn Trái",
+        },
+        SkillId::FruitBurst => match fruit {
+            Some(Fruit::Whirlwind) => "Mắt Bão",
+            Some(Fruit::Boulder) => "Núi Sụp",
+            Some(Fruit::Ember) => "Bão Tàn Tro",
+            Some(Fruit::DeepThunder) => "Vực Lôi",
+            None => "Bùng Nổ",
+        },
+        SkillId::FruitBody => match fruit {
+            Some(Fruit::Whirlwind) => "Thân Phong",
+            Some(Fruit::Boulder) => "Thạch Cốt",
+            Some(Fruit::Ember) => "Lõi Than",
+            Some(Fruit::DeepThunder) => "Giáp Điện",
+            None => "Thân Trái",
+        },
+    }
+}
+
+fn skill_short_name(skill: SkillId) -> &'static str {
+    match skill {
+        SkillId::Observation => "QUAN SÁT",
+        SkillId::Armament => "VŨ TRANG",
+        SkillId::Conqueror => "BÁ VƯƠNG",
+        SkillId::Sword => "KIẾM",
+        SkillId::Gun => "SÚNG",
+        SkillId::FruitStrike => "ĐÒN MẠNH",
+        SkillId::FruitBurst => "BÙNG NỔ",
+        SkillId::FruitBody => "THÂN THỂ",
+    }
+}
+
+fn skill_description(skill: SkillId, fruit: Option<Fruit>) -> &'static str {
+    match skill {
+        SkillId::Observation => "Mỗi cấp giảm 5% sát thương nhận; cấp 5+ tăng tốc chạy 15%.",
+        SkillId::Armament => "Mỗi cấp tăng 10% sát thương; cấp 5+ đòn thường lan rộng.",
+        SkillId::Conqueror => "Nổ quanh người mỗi 6 giây; cấp 5+ đẩy lùi quái.",
+        SkillId::Sword => "Chém lan tầm gần, hồi chiêu 1,5 giây.",
+        SkillId::Gun => "Bắn một mục tiêu tầm xa, hồi chiêu 1,2 giây.",
+        SkillId::FruitStrike => "Đòn mạnh của trái, hồi chiêu 2 giây.",
+        SkillId::FruitBurst => "Nổ quanh người theo trái, hồi chiêu 5 giây.",
+        SkillId::FruitBody => match fruit {
+            Some(Fruit::Whirlwind) => "Nội tại: tăng tốc chạy.",
+            Some(Fruit::Boulder) => "Nội tại: giảm sát thương nhận.",
+            Some(Fruit::Ember | Fruit::DeepThunder) => "Nội tại: tăng sát thương gây ra.",
+            None => "Nội tại thay đổi theo loại trái.",
+        },
+    }
+}
+
+fn set_inner_html(document: &Document, id: &str, html: &str) {
+    if let Some(element) = document
+        .get_element_by_id(id)
+        .and_then(|element| element.dyn_into::<HtmlElement>().ok())
+    {
+        if element.inner_html() != html {
+            element.set_inner_html(html);
+        }
+    }
+}
+
+fn set_element_display(document: &Document, id: &str, value: &str) {
+    if let Some(element) = document
+        .get_element_by_id(id)
+        .and_then(|element| element.dyn_into::<HtmlElement>().ok())
+    {
+        let _ = element.style().set_property("display", value);
     }
 }
 
@@ -163,6 +470,63 @@ fn draw_map(ctx: &CanvasRenderingContext2d, tileset: &HtmlImageElement) {
     draw_island(ctx, tileset, 192.0, 192.0, 10, 7);
     draw_island(ctx, tileset, 896.0, 672.0, 12, 8);
     draw_island(ctx, tileset, 640.0, 256.0, 5, 4);
+    draw_dirt_path(ctx, tileset, 320.0, 288.0);
+    draw_dirt_path(ctx, tileset, 1024.0, 768.0);
+}
+
+fn draw_dirt_path(ctx: &CanvasRenderingContext2d, tileset: &HtmlImageElement, x: f64, y: f64) {
+    for row in 0..3 {
+        for column in 0..3 {
+            draw_tile(
+                ctx,
+                tileset,
+                3 + column,
+                6 + row,
+                x + column as f64 * WORLD_TILE,
+                y + row as f64 * WORLD_TILE,
+            );
+        }
+    }
+}
+
+fn draw_map_props(ctx: &CanvasRenderingContext2d, assets: &Assets, stage: u32) {
+    let props = assets.map_props(stage);
+    let placements = [
+        (&props.tree, 232.0, 238.0, 72.0, 72.0),
+        (&props.tree, 420.0, 250.0, 72.0, 72.0),
+        (&props.tree, 270.0, 365.0, 72.0, 72.0),
+        (&props.tall_grass, 335.0, 250.0, 36.0, 36.0),
+        (&props.tall_grass, 465.0, 335.0, 36.0, 36.0),
+        (&props.rock, 360.0, 385.0, 32.0, 32.0),
+        (&props.rock, 470.0, 280.0, 32.0, 32.0),
+        (&props.bush, 215.0, 335.0, 36.0, 36.0),
+        (&props.bush, 410.0, 365.0, 36.0, 36.0),
+        (&props.flower, 325.0, 335.0, 24.0, 24.0),
+        (&props.flower, 380.0, 260.0, 24.0, 24.0),
+        (&props.tree, 928.0, 700.0, 72.0, 72.0),
+        (&props.tree, 1180.0, 840.0, 72.0, 72.0),
+        (&props.tall_grass, 1010.0, 860.0, 36.0, 36.0),
+        (&props.rock, 1230.0, 730.0, 32.0, 32.0),
+        (&props.bush, 1090.0, 715.0, 36.0, 36.0),
+        (&props.flower, 1160.0, 755.0, 24.0, 24.0),
+        (&props.tree, 655.0, 270.0, 64.0, 64.0),
+        (&props.tall_grass, 730.0, 290.0, 32.0, 32.0),
+        (&props.rock, 685.0, 355.0, 30.0, 30.0),
+        (&props.bush, 750.0, 355.0, 32.0, 32.0),
+        (&props.flower, 710.0, 270.0, 20.0, 20.0),
+    ];
+    for (image, center_x, center_y, width, height) in placements {
+        if image.natural_width() > 0 {
+            draw_scaled(
+                ctx,
+                image,
+                center_x - width / 2.0,
+                center_y - height / 2.0,
+                width,
+                height,
+            );
+        }
+    }
 }
 
 fn draw_island(
@@ -388,7 +752,99 @@ fn draw_sheet_frame(
     );
 }
 
-fn draw_shot(ctx: &CanvasRenderingContext2d, active: &ActiveShot) {
+fn draw_shot(ctx: &CanvasRenderingContext2d, active: &ActiveShot, assets: &Assets) {
+    if let Some(image) = assets.shot_effect(&active.shot) {
+        if image.natural_width() > 0 && image.natural_height() > 0 {
+            draw_asset_shot(ctx, active, image);
+            return;
+        }
+    }
+    draw_fallback_shot(ctx, active);
+}
+
+fn draw_asset_shot(ctx: &CanvasRenderingContext2d, active: &ActiveShot, image: &HtmlImageElement) {
+    let progress = (active.elapsed_ms / SHOT_DURATION_MS).clamp(0.0, 1.0);
+    let shot = &active.shot;
+    let x = shot.from.x as f64 + (shot.to.x - shot.from.x) as f64 * progress;
+    let y = shot.from.y as f64 + (shot.to.y - shot.from.y) as f64 * progress;
+    let sprite_sheet = image.natural_width() >= 128 && image.natural_height() >= 32;
+    let (dest_w, dest_h) = match shot.skill {
+        Some(SkillId::Conqueror) => (84.0, 84.0),
+        Some(SkillId::FruitBurst) => {
+            let diameter = (shot.splash as f64 * 2.0).clamp(44.0, 128.0);
+            (diameter, diameter)
+        }
+        Some(SkillId::Sword | SkillId::FruitStrike) => (44.0, 56.0),
+        Some(SkillId::Gun) => (34.0, 48.0),
+        _ => (24.0, 32.0),
+    };
+    ctx.set_global_alpha(if progress < 0.82 {
+        1.0 - progress * 0.4
+    } else {
+        (1.0 - (progress - 0.82) / 0.18).clamp(0.0, 1.0)
+    });
+    if progress < 0.82 {
+        ctx.set_stroke_style_str(effect_color(shot.power));
+        ctx.set_line_width(3.0);
+        ctx.begin_path();
+        ctx.move_to(shot.from.x as f64, shot.from.y as f64);
+        ctx.line_to(x, y);
+        ctx.stroke();
+    }
+    if sprite_sheet {
+        let frame = ((progress * 4.0).floor() as u32).min(3);
+        let frame_w = image.natural_width() as f64 / 4.0;
+        let frame_h = image.natural_height() as f64;
+        let _ = ctx.draw_image_with_html_image_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
+            image,
+            frame as f64 * frame_w,
+            0.0,
+            frame_w,
+            frame_h,
+            x - dest_w / 2.0,
+            y - dest_h / 2.0,
+            dest_w,
+            dest_h,
+        );
+    } else {
+        draw_scaled(
+            ctx,
+            image,
+            x - dest_w / 2.0,
+            y - dest_h / 2.0,
+            dest_w,
+            dest_h,
+        );
+    }
+    if progress >= 0.82 && shot.splash > 0.0 {
+        let burst = ((progress - 0.82) / 0.18).clamp(0.0, 1.0);
+        ctx.set_global_alpha(1.0 - burst);
+        ctx.set_stroke_style_str(effect_color(shot.power));
+        ctx.set_line_width(4.0 * (1.0 - burst) + 1.0);
+        ctx.begin_path();
+        let _ = ctx.arc(
+            shot.to.x as f64,
+            shot.to.y as f64,
+            (shot.splash as f64).max(dest_w / 2.0) * burst,
+            0.0,
+            std::f64::consts::TAU,
+        );
+        ctx.stroke();
+    }
+    ctx.set_global_alpha(1.0);
+}
+
+fn effect_color(power: Option<Fruit>) -> &'static str {
+    match power {
+        None => "#fff3b0",
+        Some(Fruit::Whirlwind) => "#8fffc1",
+        Some(Fruit::Boulder) => "#d1ad79",
+        Some(Fruit::Ember) => "#ff784d",
+        Some(Fruit::DeepThunder) => "#d8a5ff",
+    }
+}
+
+fn draw_fallback_shot(ctx: &CanvasRenderingContext2d, active: &ActiveShot) {
     let progress = (active.elapsed_ms / SHOT_DURATION_MS).clamp(0.0, 1.0);
     let shot = &active.shot;
     let x = shot.from.x as f64 + (shot.to.x - shot.from.x) as f64 * progress;
@@ -517,7 +973,9 @@ fn draw_label(ctx: &CanvasRenderingContext2d, text: &str, x: f64, y: f64, color:
 fn set_image_source(document: &Document, id: &str, image: Option<&HtmlImageElement>) {
     if let (Some(element), Some(image)) = (document.get_element_by_id(id), image) {
         if let Ok(element) = element.dyn_into::<HtmlImageElement>() {
-            element.set_src(&image.src());
+            if element.src() != image.src() {
+                element.set_src(&image.src());
+            }
             let _ = element.style().set_property("display", "inline-block");
         }
     } else if let Some(element) = document.get_element_by_id(id) {

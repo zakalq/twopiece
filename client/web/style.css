@@ -57,3 +57,85 @@
       #join-panel { overflow: auto; }
     }
     @media (max-width: 650px) { header { inset: 6px 8px auto; align-items: start; flex-direction: column; gap: 2px; } #connection { font-size: 11px; } .hud { padding: 76px 8px 8px; } .hud-card { min-width: 0; padding: 7px 8px; } .hud-card.secondary { display: none; } .bottom-hud { left: 8px; bottom: 56px; } .bottom-hud .hud-card { min-width: 92px; } footer { inset: auto 8px 5px; font-size: 10px; } }
+
+    /* Pirate island lobby and skill HUD */
+    #join-panel { background: linear-gradient(135deg, #102c2a55, #06172088); }
+    .join-card { width: min(100%, 390px); padding: 26px; border: 4px solid #f2f0d6; border-radius: 16px; background: #17644eee; box-shadow: 0 0 0 4px #367f67, 0 18px 46px #061717b0; }
+    .join-card h2 { margin: 5px 0 6px; color: #ffe16f; font: 900 25px/1.15 monospace; text-shadow: 2px 2px #76521d; }
+    .join-kicker { color: #ffdf66; font: 900 12px monospace; letter-spacing: .14em; }
+    .join-card p { color: #e8f2dc; }
+    .join-card label { color: #f8f0d5; }
+    .join-card input, .join-card select { border-color: #c5dfc7; border-radius: 8px; background: #0d3f3b; }
+    .join-card #join { min-height: 60px; margin-top: 20px; border: 4px solid #fff4be; border-radius: 10px; color: #ffdf60; background: #235d43; box-shadow: 0 5px #123b31; font: 1000 24px monospace; letter-spacing: .14em; text-shadow: 2px 2px #4b4323; }
+    .join-card #join:hover { background: #317451; transform: translateY(-1px); }
+    .join-card .help { color: #d7ead4; }
+    header h1 { color: #ffe071; font-family: monospace; font-weight: 900; text-shadow: 3px 3px #563d20, -1px -1px #183a31; }
+    .hud { position: absolute; inset: 0; padding: 12px; display: block; pointer-events: none; }
+    .player-hud { position: absolute; top: 72px; left: 14px; width: min(310px, calc(100vw - 28px)); min-width: 0; border: 3px solid #eee8d4; border-radius: 12px; background: #155746ed; box-shadow: 0 4px #0d382b; }
+    .player-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; color: #fff2c2; font: 900 15px monospace; }
+    #player-level { padding: 4px 7px; border: 2px solid #f3d46d; border-radius: 6px; color: #ffe36b; font: 800 11px monospace; }
+    .player-hud .label { display: flex; justify-content: space-between; color: #e1f3db; }
+    .health-track, .xp-track { height: 10px; border: 2px solid #f1eedb; border-radius: 7px; background: #452f39; }
+    #health-fill { border-radius: 4px; background: linear-gradient(90deg, #e85d56, #ffbd66); }
+    .xp-line { display: flex; justify-content: space-between; margin-top: 8px; color: #f1e6a6; font: 700 9px monospace; }
+    .xp-track { height: 7px; margin-top: 4px; border-color: #c7daae; background: #253d36; }
+    #xp-fill { width: 0; height: 100%; border-radius: 4px; background: #f5d756; transition: width .2s ease; }
+    .hud-center { position: absolute; top: 12px; left: 50%; min-width: 124px; transform: translateX(-50%); padding: 7px 14px; border: 3px solid #f2e9cd; border-radius: 12px; background: #155746ed; text-align: center; }
+    #stage { color: #e7f1d3; font: 800 10px monospace; }
+    .timer { color: #ffe071; font: 900 24px/1.1 monospace; text-shadow: 2px 2px #5c421f; }
+    .hud-right { position: absolute; top: 72px; right: 14px; min-width: 190px; padding: 10px 12px; border: 3px solid #eee8d4; border-radius: 12px; background: #155746ed; }
+    .hud-right .label { color: #e1f3db; }
+    .hud-right .value { color: #fff2c2; font: 800 13px monospace; }
+    .hud-right .fruit-meta { margin-top: 5px; color: #f1e6a6; font: 700 10px monospace; }
+    .hud-right .fruit-count { margin-top: 4px; }
+    .tree-toggle { position: absolute; top: 119px; right: 14px; z-index: 2; width: auto; min-height: 32px; margin: 0; padding: 6px 10px; border: 2px solid #f1eedb; border-radius: 7px; color: #ffe071; background: #155746ed; font: 800 10px monospace; pointer-events: auto; }
+    .skill-slots { position: absolute; left: 50%; bottom: 34px; display: flex; justify-content: center; gap: 6px; width: min(680px, calc(100% - 260px)); transform: translateX(-50%); pointer-events: none; }
+    .skill-slot, .skill-slot-empty { position: relative; display: grid; place-items: center; width: 68px; min-width: 54px; height: 66px; padding: 4px; border: 2px solid #eee8d4; border-radius: 9px; color: #fff2c2; background: #155746e8; box-shadow: 0 3px #0d382b; font: 700 8px monospace; text-align: center; }
+    .skill-slot img { width: 32px; height: 32px; image-rendering: pixelated; }
+    .skill-slot span { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
+    .skill-slot b { position: absolute; top: 2px; right: 4px; color: #ffe071; font-size: 9px; }
+    .skill-slot-empty { width: auto; min-width: 150px; color: #d7ead4; }
+    #skill-offers { display: none; position: absolute; z-index: 4; left: 50%; top: 50%; grid-template-columns: repeat(3, minmax(150px, 1fr)); gap: 10px; width: min(760px, calc(100% - 36px)); padding: 14px; transform: translate(-50%, -50%); border: 4px solid #f2f0d6; border-radius: 15px; background: #155746f5; box-shadow: 0 0 0 4px #367f67, 0 16px 50px #061717b8; pointer-events: auto; }
+    .offer-heading { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; align-items: center; color: #ffe071; font: 900 14px monospace; }
+    #offer-status { color: #dcebd2; font: 700 10px monospace; }
+    .offer-card { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 126px; margin: 0; padding: 10px; border: 3px solid #e5e8d0; border-radius: 10px; color: #fff2c2; background: #1e6950; text-align: left; letter-spacing: 0; }
+    .offer-card:hover:not(:disabled) { border-color: #ffe071; background: #287a59; }
+    .offer-card:disabled { opacity: .68; cursor: wait; }
+    .offer-card kbd { align-self: flex-start; padding: 3px 6px; border: 2px solid #ffe071; border-radius: 5px; color: #ffe071; font: 900 12px monospace; }
+    .offer-card img { flex: 0 0 38px; width: 38px; height: 38px; image-rendering: pixelated; }
+    .offer-card span { display: grid; gap: 6px; }
+    .offer-card strong { color: #ffe071; font: 900 13px monospace; }
+    .offer-card small { color: #e4edda; font: 11px/1.3 system-ui, sans-serif; }
+    #skill-tree-panel { display: none; position: absolute; z-index: 5; inset: 0; place-items: center; overflow: auto; padding: 20px; background: #071a20c9; pointer-events: auto; }
+    .skill-tree-card { width: min(900px, 100%); max-height: min(86vh, 760px); overflow: auto; padding: 18px; border: 4px solid #f2f0d6; border-radius: 15px; background: #155746f7; box-shadow: 0 0 0 4px #367f67, 0 16px 50px #061717b8; }
+    .tree-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .tree-title-row h2 { margin: 5px 0 0; color: #ffe071; font: 900 22px monospace; }
+    #skill-tree-close { width: auto; min-height: 34px; margin: 0; padding: 6px 12px; border: 2px solid #f1eedb; border-radius: 7px; color: #ffe071; background: #1e6950; font: 800 11px monospace; }
+    #skill-tree-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .skill-branch { padding: 10px; border: 2px solid #aec9a9; border-radius: 10px; background: #104b3f; }
+    .skill-branch h3 { margin: 0 0 8px; color: #ffe071; font: 900 12px monospace; }
+    .skill-branch h3 small { display: block; margin-top: 4px; color: #d5e7c8; font-size: 9px; }
+    .skill-node { display: flex; align-items: center; gap: 8px; min-height: 55px; padding: 6px 0; border-top: 1px solid #ffffff26; }
+    .skill-node img { width: 30px; height: 30px; image-rendering: pixelated; }
+    .skill-node-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
+    .skill-node-copy b { color: #fff2c2; font: 800 10px monospace; }
+    .skill-node-copy small { color: #d5e7c8; font: 10px/1.25 system-ui, sans-serif; }
+    .skill-node > strong { color: #ffe071; font: 800 10px monospace; }
+    .skill-pips { display: flex; gap: 3px; }
+    .skill-pip { display: block; width: 12px; height: 5px; border-radius: 2px; background: #35534a; }
+    .skill-pip.filled { background: #82dc9d; }
+    .skill-pip.advanced { border: 1px solid #f2d46c; }
+    .skill-pip.advanced.filled { background: #f2d46c; }
+    @media (max-width: 700px) {
+      .player-hud { top: 69px; left: 7px; width: min(220px, calc(100vw - 14px)); padding: 7px; }
+      .hud-card.secondary.hud-right { display: block; top: 69px; right: 7px; min-width: 0; width: min(170px, 46vw); padding: 6px; }
+      .hud-right .value { font-size: 10px; }
+      .tree-toggle { top: 148px; right: 7px; }
+      .skill-slots { bottom: 28px; width: calc(100% - 12px); gap: 3px; }
+      .skill-slot { width: 52px; min-width: 40px; height: 56px; }
+      .skill-slot img { width: 25px; height: 25px; }
+      #skill-offers { grid-template-columns: 1fr; width: min(440px, calc(100% - 24px)); max-height: 78vh; overflow: auto; }
+      .offer-card { min-height: 78px; }
+      .offer-heading { display: grid; }
+      #skill-tree-content { grid-template-columns: 1fr; }
+    }

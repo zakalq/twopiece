@@ -1,6 +1,8 @@
 //! JSON text frames over WebSocket at `/ws`.
 use crate::physics::Vec2;
+use crate::skills::SkillId;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Gender {
@@ -27,6 +29,8 @@ pub enum ClientMsg {
     Join { name: String, gender: Gender },
     /// Movement direction, held until the next Input.
     Input { dir: Vec2 },
+    /// Level up one skill from `Player::offer`; anything else is ignored.
+    Choose { skill: SkillId },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -53,8 +57,10 @@ pub struct State {
 pub struct Shot {
     pub from: Vec2,
     pub to: Vec2,
-    /// None = basic attack.
+    /// Fruit that colours the attack; None for basic, will, sword and gun.
     pub power: Option<Fruit>,
+    /// None = basic attack.
+    pub skill: Option<SkillId>,
     /// Splash radius at `to`; 0 = single target.
     pub splash: f32,
 }
@@ -70,6 +76,14 @@ pub struct Player {
     pub power: Option<Fruit>,
     /// Plain fruit in hand, needed to absorb a boss power.
     pub plain_fruit: u32,
+    /// Starts at 1. Each level gained is one skill point.
+    pub level: u32,
+    pub xp: u32,
+    pub xp_next: u32,
+    /// Learned skills only, level 1 and up.
+    pub skills: BTreeMap<SkillId, u8>,
+    /// Up to 3 choices while a skill point is unspent; the game keeps running.
+    pub offer: Vec<SkillId>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

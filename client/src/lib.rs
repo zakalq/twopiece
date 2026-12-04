@@ -7,7 +7,7 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use shared::{
     physics::Vec2,
-    protocol::{Enemy, Gender, Player, ServerMsg, State},
+    protocol::{ClientMsg, Enemy, Gender, Player, ServerMsg, State},
 };
 use wasm_bindgen::{closure::Closure, prelude::*, JsCast};
 use web_sys::{
@@ -33,6 +33,7 @@ struct App {
     previous_enemies: HashMap<u32, Vec2>,
     animation_tick: u32,
     active_shots: Vec<render::ActiveShot>,
+    choice_pending: bool,
 }
 
 thread_local! {
@@ -64,7 +65,11 @@ pub fn start() -> Result<(), JsValue> {
     update_volume_labels(&document, settings);
     // Default to the host that served the page; the old hardcoded default may still be saved.
     let location = window.location();
-    let scheme = if location.protocol()? == "https:" { "wss" } else { "ws" };
+    let scheme = if location.protocol()? == "https:" {
+        "wss"
+    } else {
+        "ws"
+    };
     let server = storage
         .as_ref()
         .and_then(|storage| storage.get_item("zakalq.server-url").ok().flatten())
@@ -88,10 +93,13 @@ pub fn start() -> Result<(), JsValue> {
             previous_enemies: HashMap::new(),
             animation_tick: 0,
             active_shots: Vec::new(),
+            choice_pending: false,
         });
     });
 
     bind_join(&document)?;
+    bind_skill_choices(&document)?;
+    bind_skill_tree(&document)?;
     bind_settings(&document)?;
     input::bind_keyboard();
     start_animation_loop();
@@ -175,6 +183,171 @@ fn bind_join(document: &Document) -> Result<(), JsValue> {
     Ok(())
 }
 
+fn bind_skill_choices(document: &Document) -> Result<(), JsValue> {
+    for (index, id) in ["offer-1", "offer-2", "offer-3"].into_iter().enumerate() {
+        let button = element::<HtmlElement>(document, id)?;
+        let callback = Closure::<dyn FnMut(Event)>::new(move |_| choose_offer(index));
+        button.add_event_listener_with_callback("click", callback.as_ref().unchecked_ref())?;
+        callback.forget();
+    }
+
+    let window = web_sys::window().ok_or_else(|| JsValue::from_str("No browser window"))?;
+    let callback = Closure::<dyn FnMut(KeyboardEvent)>::new(move |event: KeyboardEvent| {
+        if event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+            .is_some_and(|element| {
+                matches!(element.tag_name().as_str(), "INPUT" | "SELECT" | "TEXTAREA")
+            })
+        {
+            return;
+        }
+        let modal_open = web_sys::window()
+            .and_then(|window| {
+                let document = window.document()?;
+                ["settings-panel", "skill-tree-panel"]
+                    .into_iter()
+                    .filter_map(|id| document.get_element_by_id(id))
+                    .find(|panel| {
+                        window
+                            .get_computed_style(panel)
+                            .ok()
+                            .flatten()
+                            .and_then(|style| style.get_property_value("display").ok())
+                            .is_some_and(|display| display != "none")
+                    })
+                    .and_then(|panel| window.get_computed_style(&panel).ok().flatten())
+            })
+            .is_some();
+        if modal_open {
+            return;
+        }
+        let index = match event.key().as_str() {
+            "1" => Some(0),
+            "2" => Some(1),
+            "3" => Some(2),
+            _ => None,
+        };
+        if let Some(index) = index {
+            let available = APP.with(|app| {
+                app.borrow().as_ref().is_some_and(|app| {
+                    !app.choice_pending
+                        && app
+                            .state
+                            .as_ref()
+                            .and_then(|state| {
+                                state
+                                    .players
+                                    .iter()
+                                    .find(|player| Some(player.id) == app.local_id)
+                            })
+                            .is_some_and(|player| player.offer.get(index).is_some())
+                })
+            });
+            if available {
+                event.prevent_default();
+                choose_offer(index);
+            }
+        }
+    });
+    window.add_event_listener_with_callback("keydown", callback.as_ref().unchecked_ref())?;
+    callback.forget();
+    Ok(())
+}
+
+fn bind_skill_tree(document: &Document) -> Result<(), JsValue> {
+    let open = element::<HtmlElement>(document, "skill-tree-open")?;
+    let callback = Closure::<dyn FnMut(Event)>::new(move |_| toggle_skill_tree());
+    open.add_event_listener_with_callback("click", callback.as_ref().unchecked_ref())?;
+    callback.forget();
+
+    let close = element::<HtmlElement>(document, "skill-tree-close")?;
+    let callback = Closure::<dyn FnMut(Event)>::new(move |_| set_skill_tree_open(false));
+    close.add_event_listener_with_callback("click", callback.as_ref().unchecked_ref())?;
+    callback.forget();
+    Ok(())
+}
+
+fn choose_offer(index: usize) {
+    let choice = APP.with(|app| {
+        let app = app.borrow();
+        let app = app.as_ref()?;
+        if app.choice_pending {
+            return None;
+        }
+        let player = app
+            .state
+            .as_ref()?
+            .players
+            .iter()
+            .find(|player| Some(player.id) == app.local_id)?;
+        let skill = *player.offer.get(index)?;
+        let socket = app.socket.as_ref()?.clone();
+        (socket.ready_state() == WebSocket::OPEN).then_some((socket, skill))
+    });
+    let Some((socket, skill)) = choice else {
+        return;
+    };
+    let Ok(json) = serde_json::to_string(&ClientMsg::Choose { skill }) else {
+        return;
+    };
+    let marked_pending = APP.with(|app| {
+        let mut app = app.borrow_mut();
+        let Some(app) = app.as_mut() else {
+            return false;
+        };
+        if app.choice_pending {
+            false
+        } else {
+            app.choice_pending = true;
+            redraw(app);
+            true
+        }
+    });
+    if !marked_pending {
+        return;
+    }
+    if let Err(error) = socket.send_with_str(&json) {
+        APP.with(|app| {
+            if let Some(app) = app.borrow_mut().as_mut() {
+                app.choice_pending = false;
+                redraw(app);
+            }
+        });
+        show_error(&format!(
+            "Không gửi được lựa chọn kỹ năng: {}",
+            js_error(error)
+        ));
+    }
+}
+
+fn toggle_skill_tree() {
+    let open = web_sys::window()
+        .and_then(|window| {
+            let document = window.document()?;
+            let element = document.get_element_by_id("skill-tree-panel")?;
+            window.get_computed_style(&element).ok().flatten()
+        })
+        .and_then(|style| style.get_property_value("display").ok())
+        .is_some_and(|display| display != "none");
+    set_skill_tree_open(!open);
+}
+
+fn set_skill_tree_open(open: bool) {
+    if let Some(document) = web_sys::window().and_then(|window| window.document()) {
+        set_element_display(
+            &document,
+            "skill-tree-panel",
+            if open { "grid" } else { "none" },
+        );
+        if open {
+            if let Ok(button) = element::<HtmlElement>(&document, "skill-tree-close") {
+                let _ = button.focus();
+            }
+        }
+    }
+}
+
 fn bind_settings(document: &Document) -> Result<(), JsValue> {
     let open = element::<HtmlElement>(document, "settings-open")?;
     let callback = Closure::<dyn FnMut(Event)>::new(move |_| show_settings());
@@ -216,7 +389,19 @@ fn bind_settings(document: &Document) -> Result<(), JsValue> {
     let callback = Closure::<dyn FnMut(KeyboardEvent)>::new(move |event: KeyboardEvent| {
         if event.key() == "Escape" {
             event.prevent_default();
-            toggle_settings();
+            let tree_open = web_sys::window()
+                .and_then(|window| {
+                    let document = window.document()?;
+                    let panel = document.get_element_by_id("skill-tree-panel")?;
+                    window.get_computed_style(&panel).ok().flatten()
+                })
+                .and_then(|style| style.get_property_value("display").ok())
+                .is_some_and(|display| display != "none");
+            if tree_open {
+                set_skill_tree_open(false);
+            } else {
+                toggle_settings();
+            }
         }
     });
     let window = web_sys::window().ok_or_else(|| JsValue::from_str("No browser window"))?;
@@ -259,6 +444,7 @@ fn show_settings() {
     if in_game {
         input::stop();
     }
+    set_skill_tree_open(false);
     set_element_display(
         &document,
         "leave-game",
@@ -340,6 +526,7 @@ fn leave_to_lobby() {
         app.previous_players.clear();
         app.previous_enemies.clear();
         app.active_shots.clear();
+        app.choice_pending = false;
         app.audio.start_menu();
         app.error = None;
         Some(app.socket.clone())
@@ -545,6 +732,7 @@ fn connect_and_join() -> Result<(), JsValue> {
                             .unwrap_or_default();
                         app.animation_tick = app.animation_tick.wrapping_add(1);
                         app.state = Some(state);
+                        app.choice_pending = false;
                         app.error = None;
                         if attack {
                             app.audio.play_effect("attack");
@@ -654,7 +842,15 @@ fn redraw(app: &mut App) {
             app.animation_tick,
             &app.active_shots,
         );
-        render::draw_hud(&app.document, state, app.local_id, &app.assets);
+        render::draw_hud(
+            &app.document,
+            state,
+            app.local_id,
+            &app.assets,
+            app.choice_pending,
+        );
+    } else {
+        render::draw_lobby_background(&app.context, &app.canvas, &app.assets);
     }
 }
 
@@ -728,7 +924,9 @@ pub(crate) fn element<T: JsCast>(document: &Document, id: &str) -> Result<T, JsV
 
 pub(crate) fn set_text(document: &Document, id: &str, value: &str) {
     if let Some(element) = document.get_element_by_id(id) {
-        element.set_text_content(Some(value));
+        if element.text_content().as_deref() != Some(value) {
+            element.set_text_content(Some(value));
+        }
     }
 }
 

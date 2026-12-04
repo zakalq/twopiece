@@ -54,8 +54,10 @@ async fn session(mut socket: WebSocket, app: App) {
                     Err(_) => break,
                 },
                 msg = socket.recv() => match msg {
-                    Some(Ok(m)) => if let Some(ClientMsg::Input { dir }) = parse(m) {
-                        app.room.lock().unwrap().input(id, dir);
+                    Some(Ok(m)) => match parse(m) {
+                        Some(ClientMsg::Input { dir }) => app.room.lock().unwrap().input(id, dir),
+                        Some(ClientMsg::Choose { skill }) => app.room.lock().unwrap().choose(id, skill),
+                        _ => {}
                     },
                     _ => break,
                 },
